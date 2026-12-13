@@ -1,0 +1,15 @@
+# Files Docker should never copy into an image
+**/.git
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/venv
+.env
+**/*.log
+# Generated locally; the container creates its own on the persistent volume
+backend/artifacts
+backend/dataset
+backend/data

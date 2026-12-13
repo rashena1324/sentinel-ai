@@ -1,0 +1,63 @@
+# SENTINEL AI - run everything with:   docker compose up --build
+#
+#   Frontend : http://localhost:5173
+#   Backend  : http://localhost:8000
+#   API docs : http://localhost:8000/docs
+
+name: sentinel-ai
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: sentinel-ai-backend:latest
+    container_name: sentinel-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: sqlite:////data/sentinel.db
+      ARTIFACT_DIR: /app/storage/artifacts
+      DATASET_DIR: /app/storage/dataset
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      FORCE_RETRAIN: ${FORCE_RETRAIN:-false}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - sentinel-db:/data               # SQLite prediction history
+      - sentinel-ml:/app/storage        # dataset + trained model + metrics
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 180s                # first start trains the model
+    networks:
+      - sentinel-net
+
+  frontend:
+    build:
+      context: ./frontend
+    image: sentinel-ai-frontend:latest
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy      # start only after the API is ready
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sentinel-net
+
+networks:
+  sentinel-net:
+    driver: bridge
+
+volumes:
+  sentinel-db:
+  sentinel-ml:
